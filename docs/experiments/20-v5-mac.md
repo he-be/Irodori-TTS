@@ -311,3 +311,24 @@ v4.1 の休み直後の測定は使い捨てスクリプト（`bench_runtime.py`
 4. 休み直後の残り +130 ms（ModernBERT と duration head の小カーネル列）、初めてのトークン長の +85 ms。
 5. ANE（DiT が同寸なので 13 節の package がほぼ流用できる見込み、**未確認**）。
 6. 760〜930 ms の predict_duration の跳ね（10 節、再現せず）。
+
+## 14. 量子化ウェイト（`Aratako/Irodori-TTS-v5-Small-Quantized`、2026-12-07 公開）
+
+torchao 0.16 による量子化。読み込みは v5 本体のコミット（2cb61fb）の `irodori_tts/quantization.py` が対応済み。
+公式の動作確認は CUDA だけで、品質は未評価、推奨は bf16。M3 Pro の MPS で試した結果（実測、39 字の 1 文、参照なし、sway 12、3 回でほぼ同じ値）:
+
+| variant | 計算精度 | wall | MPS 確保量 | Whisper の書き起こし |
+|---|---|---:|---:|---|
+| 量子化なし | fp16 | **0.94 s** | 7.05 GB | 正しい |
+| int8-weight-only | fp32 | 1.22 s | **3.89 GB** | 正しい |
+| int8-weight-only | fp16 | — | — | duration が NaN で止まる |
+| int8-dynamic | fp32 | 19 s | 3.87 GB | 正しい |
+| int4-weight-only | fp32 | 4.2 s | 3.76 GB | **壊れている**（「ご視聴ありがとうございました」） |
+| float8-weight-only | fp32 | — | — | `Undefined type Float8_e4m3fn`（MPS に fp8 型が無い） |
+
+- Mac で使えるのは int8-weight-only だけ。メモリは約半分になるが、30% 遅い（MPS に int8 の GEMM が無く、毎回 bf16 に戻してから計算する）。
+  速度を優先するなら量子化しない。メモリが厳しい M1 mini 向けの候補。
+- int4 は CUDA の tinygemm 用の配置で、MPS では計算結果がおかしい。float8-dynamic は float8-weight-only と同じ理由で読み込めないと見込まれる（**未確認**）。
+- QKV 融合（`fuse_self_projections_`）は量子化テンソル（torchao のテンソルサブクラス）を `cat` できないので、その場合は融合しない。
+- int8 と量子化なしの聴き比べは**未実施**。
+

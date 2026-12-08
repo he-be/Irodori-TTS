@@ -88,6 +88,8 @@ class JointAttention(nn.Module):
         """Run wq / wk / wv / gate as one GEMM. The four Linear weights become views into
         the fused buffer, so no memory is duplicated (19-m6-mini.md section 6-2)."""
         lins = (self.wq, self.wk, self.wv, self.gate)
+        if any(type(lin.weight.data) is not torch.Tensor for lin in lins):
+            return  # torchao-quantized weights (tensor subclasses) cannot be concatenated
         fused = torch.cat([lin.weight.detach() for lin in lins], dim=0).contiguous()
         self.register_buffer("_wqkvg", fused, persistent=False)
         for i, lin in enumerate(lins):
