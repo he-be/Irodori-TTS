@@ -1,0 +1,115 @@
+{
+  "tag": "v41_cd0",
+  "timestamp": "2026-12-08T17:03:47",
+  "git_commit": "9a5f387",
+  "env": {
+    "platform": "macOS-15.8.3-arm64-arm-64bit",
+    "python": "3.12.11",
+    "torch": "2.10.0",
+    "device": "mps",
+    "machine": "arm64",
+    "macos": "15.8.3",
+    "mps_recommended_max_memory": 12884918272,
+    "env_overrides": [
+      "IRODORI_OPT_ANE=0",
+      "IRODORI_OPT_COMPILE_DIT=1",
+      "IRODORI_OPT_COMPILE_CODEC=1"
+    ]
+  },
+  "config": {
+    "checkpoint": "/Users/mh/.cache/huggingface/hub/models--Aratako--Irodori-TTS-v4.1-Small/snapshots/2b28324dc263ed5e6638b3cf3dd94c82ead07b4b/model.safetensors",
+    "precision": "fp16",
+    "codec_precision": "fp32",
+    "compile": false,
+    "compile_dynamic": false,
+    "num_steps": 12,
+    "t_schedule_mode": "sway",
+    "sway_coeff": -1.0,
+    "cfg_guidance_mode": "independent",
+    "seed": 1234,
+    "warmup": 1,
+    "repeats": 3,
+    "ref": "/Users/mh/dev/Irodori-TTS/outputs/sample.wav"
+  },
+  "load_sec": 5.553739333001431,
+  "warmup_sec_total": 27.113758749997942,
+  "mps_mem_after_load": {
+    "allocated": 2117825280,
+    "driver": 2731278336
+  },
+  "mps_mem_after_warmup": {
+    "allocated": 2117908224,
+    "driver": 6016778240
+  },
+  "results": {
+    "short": {
+      "audio_seconds": 7.2,
+      "wall_median": 0.9855319159978535,
+      "wall_p95": 1.164559458004078,
+      "wall_min": 0.9833956250076881,
+      "rtf_median": 0.13687943277747966,
+      "stages_median_ms": {
+        "tokenize_text": 0.22175000049173832,
+        "prepare_reference": 1.0105419933097437,
+        "predict_duration": 32.77483400597703,
+        "sample_rf": 740.8513749978738,
+        "unpatchify_latent": 0.004708010237663984,
+        "decode_latent": 207.46154100925196
+      },
+      "audio_hashes": [
+        "7cd497e0390c9163d6957beff4dca1cd5eb13810b81363852be9f3ac604dff67"
+      ],
+      "deterministic": true,
+      "mps_mem_window": {
+        "max_current_allocated_mib": 2080.44287109375,
+        "max_driver_allocated_mib": 5749.375,
+        "n": 107.0
+      },
+      "mps_mem_after": {
+        "allocated": 2117908224,
+        "driver": 6027264000
+      },
+      "messages": [
+        "info: reference loudness normalize enabled per clip (target_db=-16.00, includes peak safety scaling).",
+        "info: speaker state served from L2 cache.",
+        "info: predicted duration frames=180.0, scale=1.000, using_frames=180 (7.200s).",
+        "info: watermark disabled by IRODORI_OPT_WATERMARK=0 (local-only)."
+      ]
+    },
+    "long": {
+      "audio_seconds": 28.84,
+      "wall_median": 4.565898375003599,
+      "wall_p95": 4.568808124997304,
+      "wall_min": 4.56580483399739,
+      "rtf_median": 0.15831825156045765,
+      "stages_median_ms": {
+        "tokenize_text": 0.3937919973395765,
+        "prepare_reference": 1.0106249974342063,
+        "predict_duration": 39.71608400752302,
+        "sample_rf": 3726.2500420038123,
+        "unpatchify_latent": 0.002125001628883183,
+        "decode_latent": 796.3251659966772
+      },
+      "audio_hashes": [
+        "18db6411ab87f88348deb4517ddaa08ef374ae1a00707cdb6ff7e8a264c9e72f"
+      ],
+      "deterministic": true,
+      "mps_mem_window": {
+        "max_current_allocated_mib": 2249.29296875,
+        "max_driver_allocated_mib": 5753.328125,
+        "n": 467.0
+      },
+      "mps_mem_after": {
+        "allocated": 2117908224,
+        "driver": 6016778240
+      },
+      "messages": [
+        "info: reference loudness normalize enabled per clip (target_db=-16.00, includes peak safety scaling).",
+        "info: speaker state served from L2 cache.",
+        "info: predicted duration frames=720.8, scale=1.000, using_frames=721 (28.840s).",
+        "info: auto steps 12 -> 16 for a 28.8s output (IRODORI_OPT_AUTO_STEPS=0 to disable).",
+        "info: watermark disabled by IRODORI_OPT_WATERMARK=0 (local-only)."
+      ]
+    }
+  }
+}

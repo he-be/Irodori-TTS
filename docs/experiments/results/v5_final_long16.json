@@ -1,0 +1,30 @@
+{
+  "tag": "final_long16",
+  "machine": "arm64",
+  "torch": "2.10.0",
+  "precision": "fp16",
+  "codec_precision": "fp32",
+  "num_steps": 16,
+  "t_schedule_mode": "sway",
+  "watermark": false,
+  "cooldown": 5.0,
+  "cooldown_mode": "input",
+  "env": [],
+  "load_s": 12.276960999995936,
+  "inputs": {
+    "long": {
+      "wall_ms_median": 5296.652874996653,
+      "wall_ms_p95": 5454.062042001169,
+      "audio_s": 31.68,
+      "rtf": 0.1671923255996418,
+      "stages_ms_median": {
+        "tokenize_text": 0.29066699789837,
+        "prepare_reference": 0.4152500187046826,
+        "predict_duration": 55.30949999229051,
+        "sample_rf": 4360.842458001571,
+        "decode_latent": 877.9779169999529
+      }
+    }
+  },
+  "mps_driver_peak_mb": 7802.65625
+}

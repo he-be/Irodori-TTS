@@ -189,7 +189,13 @@ class InferenceRuntime:
             self.tokenizer = tokenizer.with_rare_token_split()
         self.codec = codec
         self.defaults = InferenceDefaults.from_train_config(train_cfg)
-        self.watermarker = SilentCipherWatermarker(device=str(self.codec_device))
+        from .mac_opt import watermark_enabled
+
+        self.watermarker = (
+            SilentCipherWatermarker(device=str(self.codec_device))
+            if watermark_enabled(self.codec_device)
+            else SilentCipherWatermarker.off()
+        )
         self._infer_lock = threading.Lock()
         self._model_dtype = next(self.model.parameters()).dtype
         # Adapter directory -> name of the adapter once it is loaded into the model.
@@ -209,6 +215,11 @@ class InferenceRuntime:
         checkpoint = load_checkpoint(key.checkpoint)
         model = move_module(build_model(checkpoint), device=model_device, dtype=model_dtype)
         model.eval()
+        from .mac_opt import optimize_model_
+
+        mac_done = optimize_model_(model, model_device)
+        if mac_done:
+            print(f"[model] mac_opt: {' '.join(mac_done)}", flush=True)
         model_cfg = model.cfg
         tokenizer = load_tokenizer(key.checkpoint, model_cfg)
         codec = DACVAECodec.load(
@@ -223,7 +234,7 @@ class InferenceRuntime:
                 f"Latent dimension mismatch: checkpoint latent_dim={model_cfg.latent_dim} but codec latent_dim={codec.latent_dim}. "
                 "Use a compatible codec/checkpoint pair."
             )
-        return cls(
+        runtime = cls(
             key=key,
             model_cfg=model_cfg,
             train_cfg=checkpoint.train_config,
@@ -231,6 +242,10 @@ class InferenceRuntime:
             tokenizer=tokenizer,
             codec=codec,
         )
+        from .mac_opt import prewarm_runtime_
+
+        prewarm_runtime_(runtime)
+        return runtime
 
     def unload(self) -> None:
         """Drop the model, tokenizer and codec and release their device memory. The runtime
@@ -520,6 +535,25 @@ class InferenceRuntime:
         plan.target_frames, plan.target_samples = self._resolve_target_length(
             plan, new_text_ids, new_text_mask, log_fn=log_fn
         )
+        self._apply_auto_steps(plan, log_fn=log_fn)
+
+    def _apply_auto_steps(self, plan: RequestPlan, *, log_fn: LogFn) -> None:
+        """Mac only (mac_opt.AUTO_STEPS): raise the RF step count to the floor for the
+        output length; a request asking for more steps keeps them."""
+        from .mac_opt import auto_step_floor, get_mac_opt, is_mps
+
+        if self.is_meanflow or not is_mps(self.model_device) or not get_mac_opt().auto_steps:
+            return
+        seconds = plan.target_samples / float(self.codec.sample_rate)
+        floor = auto_step_floor(seconds)
+        if floor > plan.num_steps:
+            msg = (
+                f"info: auto steps {plan.num_steps} -> {floor} for a {seconds:.1f}s output "
+                "(IRODORI_OPT_AUTO_STEPS=0 to disable)."
+            )
+            plan.messages.append(msg)
+            log_fn(msg)
+            plan.num_steps = floor
 
     def _tokenize_new_text(
         self, plan: RequestPlan, *, log_fn: LogFn
@@ -822,7 +856,7 @@ class InferenceRuntime:
             [plan.target_frames for plan in plans for _ in range(plan.num_candidates)],
             max_prefix_frames=self.defaults.max_prefix_frames,
             max_clip_frames=self.defaults.max_clip_frames,
-            num_steps=first.num_steps,
+            num_steps=max(plan.num_steps for plan in plans),
             seed=[
                 plan.used_seed + candidate * 100000
                 for plan in plans
@@ -861,7 +895,7 @@ class InferenceRuntime:
             _record_stage(
                 [plan], "silentcipher_watermark", elapsed_seconds(start, self.codec_device), log_fn
             )
-        else:
+        elif not getattr(self.watermarker, "disabled", False):
             msg = (
                 "warning: SilentCipher watermark is unavailable; generated audio was not "
                 "watermarked."

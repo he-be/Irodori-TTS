@@ -1,0 +1,84 @@
+{
+  "tag": "l2_fp16",
+  "machine": "arm64",
+  "torch": "2.10.0",
+  "precision": "fp16",
+  "codec_precision": "fp32",
+  "num_steps": 12,
+  "t_schedule_mode": "sway",
+  "watermark": false,
+  "env": [
+    "IRODORI_OPT_CODEC_FOLD_WN=1",
+    "IRODORI_OPT_CONVT_GEMM=1",
+    "IRODORI_OPT_COMPILE_CODEC=1"
+  ],
+  "load_s": 12.74335908300418,
+  "inputs": {
+    "short": {
+      "wall_ms_median": 1460.1163330080453,
+      "wall_ms_p95": 1460.8101659978274,
+      "audio_s": 6.44,
+      "rtf": 0.22672613866584554,
+      "stages_ms_median": {
+        "tokenize_text": 0.6350420007947832,
+        "prepare_reference": 2.907667003455572,
+        "predict_duration": 211.85849999892525,
+        "sample_rf": 968.9034580078442,
+        "decode_latent": 250.1850410044426
+      }
+    },
+    "medium": {
+      "wall_ms_median": 2343.810749996919,
+      "wall_ms_p95": 2375.2188330108766,
+      "audio_s": 11.56,
+      "rtf": 0.20275179498243245,
+      "stages_ms_median": {
+        "tokenize_text": 0.6572920101461932,
+        "prepare_reference": 2.721833996474743,
+        "predict_duration": 204.35329200699925,
+        "sample_rf": 1669.5070840069093,
+        "decode_latent": 454.43041699763853
+      }
+    },
+    "long": {
+      "wall_ms_median": 7062.956208013929,
+      "wall_ms_p95": 7308.70095899445,
+      "audio_s": 31.68,
+      "rtf": 0.2229468500004397,
+      "stages_ms_median": {
+        "tokenize_text": 4.46324999211356,
+        "prepare_reference": 2.860499997041188,
+        "predict_duration": 187.97033400915097,
+        "sample_rf": 5509.790833006264,
+        "decode_latent": 1340.147374998196
+      }
+    },
+    "caption_noref": {
+      "wall_ms_median": 1390.0202500080923,
+      "wall_ms_p95": 1407.5980839988915,
+      "audio_s": 6.32,
+      "rtf": 0.21993991297596396,
+      "stages_ms_median": {
+        "tokenize_text": 0.5819590005557984,
+        "prepare_reference": 1.4643329923273996,
+        "predict_duration": 189.8424579994753,
+        "sample_rf": 929.647582990583,
+        "decode_latent": 253.39074998919386
+      }
+    },
+    "v5_tags": {
+      "wall_ms_median": 2151.3017079996644,
+      "wall_ms_p95": 2453.183124991483,
+      "audio_s": 7.24,
+      "rtf": 0.2971411198894564,
+      "stages_ms_median": {
+        "tokenize_text": 1.1480420071166009,
+        "prepare_reference": 3.449583993642591,
+        "predict_duration": 203.50533300370444,
+        "sample_rf": 1623.3098749944475,
+        "decode_latent": 318.12420800270047
+      }
+    }
+  },
+  "mps_driver_peak_mb": 10671.59375
+}

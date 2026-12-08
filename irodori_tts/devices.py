@@ -75,6 +75,9 @@ def list_available_runtime_precisions(device: str | torch.device) -> list[str]:
     resolved = resolve_runtime_device(device)
     if resolved.type in ("cuda", "xpu"):
         return ["fp32", "bf16"]
+    if resolved.type == "mps":
+        # fp16 on Apple GPUs: bf16 drifts from fp32 over the Euler steps (12-metal-port.md).
+        return ["fp32", "fp16"]
     return ["fp32"]
 
 
@@ -87,7 +90,11 @@ def resolve_runtime_dtype(*, precision: str, device: torch.device) -> torch.dtyp
         if device.type not in ("cuda", "xpu"):
             raise ValueError("precision='bf16' currently requires CUDA or XPU device.")
         return torch.bfloat16
-    raise ValueError(f"Unsupported precision={precision!r}. Expected one of: fp32, bf16.")
+    if mode == "fp16":
+        if device.type != "mps":
+            raise ValueError("precision='fp16' is only enabled for the MPS device.")
+        return torch.float16
+    raise ValueError(f"Unsupported precision={precision!r}. Expected one of: fp32, bf16, fp16.")
 
 
 def move_module(

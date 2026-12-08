@@ -22,6 +22,7 @@ from .config import ModelConfig
 from .duration_predictor import DurationPredictor
 from .duration_units import scope_token_pairs
 from .encoders import LatentEncoder, PretrainedConditionProjector, PretrainedTextBackbone
+from .mac_opt import BUCKETED_ATTENTION_MIN_LEN, bucketed_attention
 from .layers import (
     LowRankAdaLN,
     RMSNorm,
@@ -77,6 +78,28 @@ class JointAttention(nn.Module):
         # wk_latent / wv_latent project the preceding audio (the prefix).
         self.wk_latent = nn.Linear(cfg.prefix_dim, dim, bias=False)
         self.wv_latent = nn.Linear(cfg.prefix_dim, dim, bias=False)
+        # Inference only: wq / wk / wv / gate as one (dim -> 4 * dim) weight, set by
+        # fuse_self_projections_ (mac_opt.py).
+        self.register_buffer("_wqkvg", None, persistent=False)
+        # Inference only, set by mac_opt.optimize_model_ with a compiled forward.
+        self.compiled_attention = False
+
+    def fuse_self_projections_(self) -> None:
+        """Run wq / wk / wv / gate as one GEMM. The four Linear weights become views into
+        the fused buffer, so no memory is duplicated (19-m6-mini.md section 6-2)."""
+        lins = (self.wq, self.wk, self.wv, self.gate)
+        fused = torch.cat([lin.weight.detach() for lin in lins], dim=0).contiguous()
+        self.register_buffer("_wqkvg", fused, persistent=False)
+        for i, lin in enumerate(lins):
+            lin.weight = nn.Parameter(fused[i * self.dim : (i + 1) * self.dim], requires_grad=False)
+
+    def _self_projections(self, x: torch.Tensor):
+        # A LoRA adapter replaces these Linears with wrappers; then the fused weight is stale.
+        if self._wqkvg is not None and all(
+            type(lin) is nn.Linear for lin in (self.wq, self.wk, self.wv, self.gate)
+        ):
+            return F.linear(x, self._wqkvg).split(self.dim, dim=-1)
+        return self.wq(x), self.wk(x), self.wv(x), self.gate(x)
 
     def project_context(self, conditions: Conditions) -> tuple[torch.Tensor, ...]:
         """Projected keys/values of every context, in the order (text, speaker, voice,
@@ -106,9 +129,10 @@ class JointAttention(nn.Module):
         ``context_kv`` is ``project_context(conditions)`` when the caller has it."""
         b, n, d = x.shape
         positions = conditions.target_start[:, None] + torch.arange(n, device=x.device)[None]
-        q = half_rotary(self.q_norm(self.wq(x).reshape(b, n, self.heads, self.head_dim)), positions)
-        k = half_rotary(self.k_norm(self.wk(x).reshape(b, n, self.heads, self.head_dim)), positions)
-        v = self.wv(x).reshape(b, n, self.heads, self.head_dim)
+        q, k, v, gate = self._self_projections(x)
+        q = half_rotary(self.q_norm(q.reshape(b, n, self.heads, self.head_dim)), positions)
+        k = half_rotary(self.k_norm(k.reshape(b, n, self.heads, self.head_dim)), positions)
+        v = v.reshape(b, n, self.heads, self.head_dim)
         if context_kv is None:
             context_kv = self.project_context(conditions)
         keys, values = [k], [v]
@@ -127,13 +151,16 @@ class JointAttention(nn.Module):
             ),
             1,
         )[:, None, None, :]
-        y = F.scaled_dot_product_attention(
+        q_, k_, v_ = (
             q.transpose(1, 2),
             torch.cat(keys, 1).transpose(1, 2),
             torch.cat(values, 1).transpose(1, 2),
-            attn_mask=allowed,
         )
-        y = y.transpose(1, 2).reshape(b, n, d) * torch.sigmoid(self.gate(x))
+        if self.compiled_attention and n >= BUCKETED_ATTENTION_MIN_LEN:
+            y = bucketed_attention(q_, k_, v_, allowed)
+        else:
+            y = F.scaled_dot_product_attention(q_, k_, v_, attn_mask=allowed)
+        y = y.transpose(1, 2).reshape(b, n, d) * torch.sigmoid(gate)
         return self.wo(y)
 
 

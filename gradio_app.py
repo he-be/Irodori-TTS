@@ -1100,9 +1100,13 @@ def candidate_updates(paths: list[str]) -> list[Any]:
 
 
 def build_ui(
-    *, checkpoint: str = DEFAULT_HF_CHECKPOINT, output_dir: str | Path = "gradio_outputs"
+    *,
+    checkpoint: str = DEFAULT_HF_CHECKPOINT,
+    output_dir: str | Path = "gradio_outputs",
+    overrides: dict[str, Any] | None = None,
 ) -> tuple[gr.Blocks, dict[str, Any]]:
-    """The page and its named controls."""
+    """The page and its named controls. ``overrides`` replaces the initial values of
+    named controls (the Mac defaults of ``main``; mac_opt.ui_defaults)."""
     # c: the controls whose values the actions read, by name; w: the other widgets.
     c: dict[str, Any] = {}
     w: dict[str, Any] = {}
@@ -1120,6 +1124,8 @@ def build_ui(
         _build_condition_section(c, w)
         _build_length_section(c)
         _build_advanced_section(c, w)
+        for name, value in (overrides or {}).items():
+            c[name].value = value
         audios = _build_output_section(w)
 
         # Gradio passes a set of inputs as one {component: value} mapping.
@@ -1227,7 +1233,13 @@ def launch_options(args: argparse.Namespace) -> dict[str, Any]:
 
 def main() -> None:
     args = build_parser().parse_args()
-    demo, _ = build_ui(checkpoint=args.checkpoint, output_dir=args.output_dir)
+    from irodori_tts.mac_opt import ui_defaults
+
+    demo, _ = build_ui(
+        checkpoint=args.checkpoint,
+        output_dir=args.output_dir,
+        overrides=ui_defaults(default_runtime_device()),
+    )
     demo.queue(default_concurrency_limit=1)
     demo.launch(**launch_options(args))
 

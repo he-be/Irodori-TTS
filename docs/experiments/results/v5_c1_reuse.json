@@ -1,0 +1,63 @@
+{
+  "tag": "c1_reuse",
+  "machine": "arm64",
+  "torch": "2.10.0",
+  "precision": "fp16",
+  "codec_precision": "fp32",
+  "num_steps": 12,
+  "t_schedule_mode": "sway",
+  "watermark": false,
+  "env": [
+    "IRODORI_OPT_CODEC_FOLD_WN=1",
+    "IRODORI_OPT_CONVT_GEMM=1",
+    "IRODORI_OPT_COMPILE_CODEC=1",
+    "IRODORI_OPT_FUSE_QKV=1",
+    "IRODORI_OPT_COMPILE_DIT=1",
+    "IRODORI_OPT_DECODE_AUTOCAST=1",
+    "IRODORI_OPT_COMPILED_ATTN=1",
+    "IRODORI_OPT_REUSE_COND=1"
+  ],
+  "load_s": 12.200286916995537,
+  "inputs": {
+    "short": {
+      "wall_ms_median": 1187.6546669955133,
+      "wall_ms_p95": 1223.128750003525,
+      "audio_s": 6.44,
+      "rtf": 0.1844184265520983,
+      "stages_ms_median": {
+        "tokenize_text": 0.7310420041903853,
+        "prepare_reference": 3.3345830015605316,
+        "predict_duration": 232.03420799109153,
+        "sample_rf": 720.333709003171,
+        "decode_latent": 217.1316659951117
+      }
+    },
+    "long": {
+      "wall_ms_median": 4506.517999994685,
+      "wall_ms_p95": 4513.860374994692,
+      "audio_s": 31.68,
+      "rtf": 0.1422511994947817,
+      "stages_ms_median": {
+        "tokenize_text": 1.4069579920032993,
+        "prepare_reference": 1.6692499921191484,
+        "predict_duration": 231.68720801186282,
+        "sample_rf": 3225.5455410049763,
+        "decode_latent": 1028.0562080006348
+      }
+    },
+    "v5_tags": {
+      "wall_ms_median": 1721.5919580048649,
+      "wall_ms_p95": 1734.0648749959655,
+      "audio_s": 7.24,
+      "rtf": 0.23778894447581006,
+      "stages_ms_median": {
+        "tokenize_text": 0.7915829919511452,
+        "prepare_reference": 3.2481249945703894,
+        "predict_duration": 217.4860829982208,
+        "sample_rf": 1229.3710420053685,
+        "decode_latent": 256.3712499977555
+      }
+    }
+  },
+  "mps_driver_peak_mb": 7863.234375
+}

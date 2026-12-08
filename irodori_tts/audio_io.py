@@ -66,6 +66,15 @@ def find_flattening_point(
 
     pad = torch.zeros((window_size, latent.shape[1]), device=latent.device, dtype=latent.dtype)
     padded = torch.cat([latent, pad], dim=0)
+    if latent.device.type == "mps":
+        # Vectorized: every window's std/mean at once and a single host sync instead of
+        # one per frame (each sync costs ~10 ms right after the GPU idles; 20-v5-mac.md).
+        flat = padded.float().unfold(0, window_size, 1)[:total_frames].reshape(total_frames, -1)
+        matches = (flat.std(dim=1, unbiased=False) < std_threshold) & (
+            torch.abs(flat.mean(dim=1) - target_value) < mean_threshold
+        )
+        hit = torch.nonzero(matches, as_tuple=False)
+        return int(hit[0, 0].item()) if hit.numel() else total_frames
     for i in range(padded.shape[0] - window_size):
         window = padded[i : i + window_size]
         window_std = window.std(unbiased=False)

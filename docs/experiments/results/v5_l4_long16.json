@@ -1,0 +1,34 @@
+{
+  "tag": "l4_long16",
+  "machine": "arm64",
+  "torch": "2.10.0",
+  "precision": "fp16",
+  "codec_precision": "fp32",
+  "num_steps": 16,
+  "t_schedule_mode": "sway",
+  "watermark": false,
+  "env": [
+    "IRODORI_OPT_CODEC_FOLD_WN=1",
+    "IRODORI_OPT_CONVT_GEMM=1",
+    "IRODORI_OPT_COMPILE_CODEC=1",
+    "IRODORI_OPT_FUSE_QKV=1",
+    "IRODORI_OPT_COMPILE_DIT=1"
+  ],
+  "load_s": 13.489417750010034,
+  "inputs": {
+    "long": {
+      "wall_ms_median": 7417.885791990557,
+      "wall_ms_p95": 7642.251083001611,
+      "audio_s": 31.68,
+      "rtf": 0.23415043535323726,
+      "stages_ms_median": {
+        "tokenize_text": 2.9117919912096113,
+        "prepare_reference": 2.9793330031679943,
+        "predict_duration": 184.96087499079295,
+        "sample_rf": 5930.855040991446,
+        "decode_latent": 1289.181957996334
+      }
+    }
+  },
+  "mps_driver_peak_mb": 10156.625
+}

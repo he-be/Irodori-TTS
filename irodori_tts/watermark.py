@@ -34,6 +34,16 @@ class SilentCipherWatermarker:
 
     def __init__(self, *, device: str, model_type: str = "44.1k") -> None:
         self.model = self._load_backend(device=device, model_type=model_type)
+        self.disabled = False
+
+    @classmethod
+    def off(cls) -> SilentCipherWatermarker:
+        """A watermarker switched off on purpose (mac_opt.WATERMARK=0): nothing is loaded
+        and the runtime does not warn about it."""
+        self = cls.__new__(cls)
+        self.model = None
+        self.disabled = True
+        return self
 
     @staticmethod
     def _load_backend(*, device: str, model_type: str):

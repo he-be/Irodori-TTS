@@ -155,6 +155,7 @@ def build_duration_token_layout(
     if num_pairs:
         open_ids = scope_open_ids.to(device=device)
         close_ids = scope_close_ids.to(device=device)
+        scopes = []
         for k in range(num_pairs):
             is_open = mask & (ids == open_ids[k])
             is_close = mask & (ids == close_ids[k])
@@ -163,10 +164,18 @@ def build_duration_token_layout(
             # is the raw sum minus its running minimum (when that is negative).
             raw = (is_open.long() - is_close.long()).cumsum(dim=1)
             depth = raw - raw.cummin(dim=1).values.clamp_max(0)
+            scopes.append((is_open, is_close, depth))
+        # The depth maxima of all pairs in one host sync rather than one per pair.
+        all_levels = (
+            torch.stack([depth.max() for _, _, depth in scopes]).tolist()
+            if ids.numel()
+            else [0] * num_pairs
+        )
+        for (is_open, is_close, depth), levels in zip(scopes, all_levels, strict=True):
             inside = mask & (depth > 0) & ~is_open & ~is_close
             # The enclosing open tag of a token at depth d is the last open tag that
             # brought the depth to d: any later close below d needs a new open to return.
-            levels = int(depth.max()) if depth.numel() else 0
+            levels = int(levels)
             source = torch.full_like(pos, -1)
             for level in range(1, levels + 1):
                 last = torch.where(is_open & (depth == level), pos, -1).cummax(dim=1).values

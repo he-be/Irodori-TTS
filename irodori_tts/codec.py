@@ -107,6 +107,12 @@ class DACVAECodec:
         if deterministic_decode:
             cls._configure_deterministic_decode(model=model, device=device)
 
+        from .mac_opt import optimize_codec_
+
+        mac_done = optimize_codec_(model, device)
+        if mac_done:
+            print(f"[codec] mac_opt: {' '.join(mac_done)}", flush=True)
+
         model_dtype = next(model.parameters()).dtype
         # Infer latent dimension by encoding a tiny random signal.
         dummy = torch.zeros(1, 1, 2048, device=device, dtype=model_dtype)
@@ -273,6 +279,13 @@ class DACVAECodec:
         if latent.ndim != 3:
             raise ValueError(f"Expected latent ndim=3, got shape={tuple(latent.shape)}")
         z = latent.transpose(1, 2).contiguous().to(self.device, dtype=self.dtype)  # (B, D, T)
+        from .mac_opt import get_mac_opt
+
+        if self.device.type == "mps" and self.dtype == torch.float32 and get_mac_opt().decode_autocast:
+            # Decode-only fp16: weights stay fp32, so reference *encode* is unchanged
+            # (07-compile-and-quality.md, 12-metal-port.md).
+            with torch.autocast("mps", dtype=torch.float16):
+                return self.model.decode(z).float()
         return self.model.decode(z)
 
     def encode_file(self, path: str | Path) -> torch.Tensor:
