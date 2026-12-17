@@ -103,6 +103,19 @@ def move_module(
     """Move ``module`` to ``device`` and cast its floating-point parameters and buffers to
     ``dtype``. Tensors of other dtypes (token ids, masks, packed integer weights of a
     quantized model) keep theirs, and the ``Parameter`` objects stay the same."""
+    with torch.no_grad():
+        # Cast and move each plain weight in one step. Moving the fp32 module to MPS first
+        # and casting there left ~1.8 GB of the fp32 copies allocated on v5-Small (MPS
+        # current 4.03 GB vs 2.21 GB of fp16 weights) and swapped 0.8 GB during load on the
+        # 18 GB M3 Pro; one step keeps 2.21 GB and the output is bit-identical
+        # (20-v5-mac.md 15). Tensor subclasses (torchao) keep the move-then-cast path below.
+        for param in module.parameters():
+            if (
+                type(param) is torch.nn.Parameter
+                and param.is_floating_point()
+                and (param.dtype != dtype or param.device != device)
+            ):
+                param.data = param.data.to(device=device, dtype=dtype)
     module.to(device=device)
     with torch.no_grad():
         for param in module.parameters():

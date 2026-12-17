@@ -332,3 +332,36 @@ torchao 0.16 による量子化。読み込みは v5 本体のコミット（2cb
 - QKV 融合（`fuse_self_projections_`）は量子化テンソル（torchao のテンソルサブクラス）を `cat` できないので、その場合は融合しない。
 - int8 と量子化なしの聴き比べは**未実施**。
 
+
+## 15. ロード中のスワップ（2026-12-17）
+
+報告: tts_server の重みロード中（約 50 秒）だけスワップする（MBP 18 GB、再起動直後、1 回目 1.15 GB / 3 回目 0.61 GB）。
+載せ終わった後と合成中はスワップしない。
+
+### 測り方
+
+`InferenceRuntime.from_key` を tts_server と同じ設定（モデル fp16、コーデック fp32、MPS）で呼び、合成 3 回 + 15 秒待機。
+各段階に印を付けて `torch.mps.current/driver_allocated_memory` を記録し、別プロセスで 0.5 秒ごとに vm_stat（swapout、圧縮、wired）、
+`memory_pressure -Q` の空き%、プロセスツリーの phys_footprint（`proc_pid_rusage`）を取った。生データは `results/v5_load_memory.json`。
+
+### 原因（実測）
+
+- スワップは毎回 t=14〜19 s、`move_module`（重みを MPS へ）の直後だけ。compile 中・合成中は 0。圧縮メモリが 0.4 → 8.5 GB に膨らむ。
+- `move_module` は「fp32 のまま MPS に移す → MPS 上で fp16 にキャスト」の順。これだと **fp32 の写しの一部がモジュールの寿命まで解放されない**。
+  v5-Small で MPS current 4.03 GB（fp16 の重みは 2.21 GB）。Python から見える fp32 MPS テンソルは 0 個で、`gc` でも減らない。
+  合成モデル（Linear 64 個、fp32 1 GB）でも再現: 移してからキャスト 0.99 GB、`to(mps, fp16)` 一発 0.51 GB、CPU で half → MPS 0.50 GB。
+- 空き% が大きく落ちる瞬間は wired が 8 GB 前後に跳ねる瞬間（GPU 実行中）と一致する。待機中は footprint 7.5 GB でも空き 81%。
+
+### 対策
+
+`devices.move_module` で、通常の Parameter は「キャストと転送を 1 回で」行ってから `module.to(device)`（torchao のサブクラスは従来どおり）。
+
+| | 回 | load | swapout | 圧縮の最大 | 空き% 最小 | footprint 最大 / 待機 | MPS current / driver（待機） | 合成 3 回 |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| 変更前 | 3 | 45-47 s | **826-876 MB** | 8.5 GB | 19-20% | 7.75 / 7.5 GB | 4.60 / 6.52 GB | 2.12 / 1.89 / 1.90 s |
+| 変更後 | 2 | 41 s | **0 MB** | 0.2-0.3 GB | 54% | 5.7 / 5.5 GB | 2.82 / 4.61 GB | 2.10 / 1.89 / 1.89 s |
+
+- 出力音声は変更前と**ビット一致**（3 本とも max|diff| = 0）。合成速度は同じ。
+- 試して効果が無かったもの: 構築時の乱数初期化の抑止（footprint 差 0.2 GB 以内、swap 0 は同じ）、fuse_qkv 後・prewarm 後の `torch.mps.empty_cache()`（待機時 driver 4.29 → 4.30 GB で差なし。合成の作業領域としてすぐ埋まる）。
+- テスト: 170 passed。失敗 2 件（test_dataset の persistent workers、test_end_to_end の学習）は変更前も同じく失敗。
+- **未確認**: 再起動直後（ファイルキャッシュが空）での値、対戦サーバーや Chrome と同時に起動したときの値。ピークが約 2 GB 下がり、圧縮の山（8 GB）が消えたので重なりの余地は増えたが、同時起動は測っていない。
